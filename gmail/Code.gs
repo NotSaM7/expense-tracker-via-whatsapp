@@ -110,6 +110,12 @@ function parseBankAlert(subject, body) {
 // HDFC card purchases reduce the IDFC ledger as soon as the purchase alert arrives.
 function parseTrackerAlert(sender, subject, body) {
   if (sender === "alerts@hdfcbank.bank.in") {
+    if (/\bUPI transaction made using your RuPay Credit Card\b/i.test(body)) {
+      const rupayMatches = body.replace(/\s+/g, " ").match(/(?:Rs\.?|INR|₹)\s*[\d,]+(?:\.\d{1,2})?\s+has been debited from your RuPay Credit Card\b/gi) || [];
+      if (rupayMatches.length !== 1) return null;
+      const alert = parseBankAlert(subject, rupayMatches[0]);
+      return alert ? { ...alert, source: "hdfc_card" } : null;
+    }
     if (!/^A payment was made using your Credit Card[.!]?$/i.test(subject.trim())) return null;
     const purchase = /(?:Rs\.?|INR|₹)\s*[\d,]+(?:\.\d{1,2})?\s+has been debited from your HDFC Bank Credit Card\b/gi;
     const matches = body.replace(/\s+/g, " ").match(purchase) || [];
