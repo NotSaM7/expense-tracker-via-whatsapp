@@ -56,7 +56,7 @@ export function formatBalanceReport(
  * Formats the rich WhatsApp confirmation message after a transaction is recorded.
  */
 export function formatConfirmationReply(
-  transaction: Transaction,
+  transaction: Pick<Transaction, "amount" | "type" | "category">,
   totalBalance: number,
   accountBreakdown: AccountSummary[],
   budget: UpdatedBudgetSummary,

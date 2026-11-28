@@ -174,3 +174,15 @@ Set the **Verify Token** to the same value as `WHATSAPP_VERIFY_TOKEN`.
 - [ ] Salary detection and confirmation flow
 - [ ] Dashboard UI with charts and filters
 - [ ] Monthly summary via WhatsApp
+
+## Gmail bank alert import
+
+A private Google Apps Script checks for new bank alerts every five minutes. It reads messages from configured senders, checks Gmail's sender authentication, and sends the amount, debit/credit direction, tracker account, Gmail message ID and receipt time to the tracker. The body stays in Gmail. Google manages the background authorization. [Google's installable trigger guide](https://developers.google.com/apps-script/guides/triggers/installable)
+
+1. Create or select the corresponding bank account in the tracker. Use a separate sender mapping for each bank. Use a sender only if its alerts belong to one tracker account.
+2. Run [the Gmail migration](supabase/gmail-import.sql) in the same Supabase SQL editor used for the original schema. Set `GMAIL_IMPORT_SECRET` to a new random secret in the tracker's Vercel production environment, then deploy the updated project.
+3. In the Gmail account receiving alerts, create a private project at [Google Apps Script](https://script.google.com/home). Copy [Code.gs](gmail/Code.gs) into the editor. In Project Settings enable “Show appsscript.json manifest file in editor”, then replace the manifest with [appsscript.json](gmail/appsscript.json). It enables the read-only Gmail service. If using your own standard Cloud project, enable Gmail API there as well. [Google's advanced Gmail service](https://developers.google.com/apps-script/advanced/gmail)
+4. In Project Settings → Script Properties, add `TRACKER_URL` (your deployed HTTPS origin) and `GMAIL_IMPORT_SECRET` (the same secret). By default, alerts from `transaction.alerts@idfcfirstbank.com` go to the tracker account named `IDFC`. If your account has a different name or you track additional banks, set `BANK_SENDERS` to the complete mapping, for example `{"transaction.alerts@idfcfirstbank.com":"IDFC Savings","notify@other.example":"Savings"}`. Use exact tracker account names and lowercase sender addresses.
+5. Save and run `connectGmail` once, authorizing Google when prompted. New alerts received after connection are eligible. Open Apps Script → Executions to check runs and skipped message IDs. Confirm the first debit and credit in the dashboard. To pause, delete the `syncBankMail` trigger in Apps Script → Triggers.
+
+Parsing supports INR amounts next to completed transaction wording such as “debited by INR 1,250.00” and “Rs. 500 has been credited”. Unsupported formats and ambiguous alerts are skipped. Imported entries use the email receipt time. Each Gmail message is recorded once across retries. A separately entered WhatsApp transaction or a second email for the same payment has its own identity.

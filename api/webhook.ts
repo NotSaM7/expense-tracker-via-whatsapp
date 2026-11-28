@@ -79,7 +79,7 @@ function getAllCommandsHelpText(): string {
 
 // ─── Signature verification ───────────────────────────────────────────────────
 
-function verifySignature(req: VercelRequest): boolean {
+function verifySignature(req: VercelRequest, rawBody: Buffer): boolean {
   const appSecret = process.env.WHATSAPP_APP_SECRET;
   const signature = req.headers["x-hub-signature-256"] as string | undefined;
 
@@ -97,10 +97,9 @@ function verifySignature(req: VercelRequest): boolean {
   }
 
   try {
-    const rawBody = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
     const expected = "sha256=" + crypto
       .createHmac("sha256", appSecret)
-      .update(rawBody, "utf8")
+      .update(rawBody)
       .digest("hex");
 
     const sigBuffer = Buffer.from(signature);
@@ -191,14 +190,16 @@ function handleGet(req: VercelRequest, res: VercelResponse): void {
 // ─── POST — incoming message handler ─────────────────────────────────────────
 
 async function handlePost(req: VercelRequest, res: VercelResponse): Promise<void> {
-  console.log("[webhook] Incoming POST payload:", JSON.stringify(req.body));
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(Buffer.from(chunk));
+  const rawBody = Buffer.concat(chunks);
 
-  if (!verifySignature(req)) {
+  if (!verifySignature(req, rawBody)) {
     res.status(403).json({ error: "Forbidden: Invalid signature" });
     return;
   }
 
-  const payload = req.body as WebhookPayload;
+  const payload = JSON.parse(rawBody.toString("utf8")) as WebhookPayload;
   const value = payload?.entry?.[0]?.changes?.[0]?.value;
   const messages = value?.messages;
 
